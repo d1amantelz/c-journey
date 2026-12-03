@@ -3,18 +3,36 @@
 
 #include <stddef.h>
 
-// Узел музыкального трека в связном списке
-typedef struct Track {
-    char title[64];             // Название песни
-    char artist[64];            // Исполнитель
-    int duration_sec;           // Длительность в секундах
-    struct Track *next;         // Указатель на следующий трек в куче (или NULL)
+typedef struct Track
+{
+    char title[64];
+    char artist[64];
+    int duration_sec;
+    struct Track *next;
 } Track;
 
-// Управляющий дескриптор плейлиста
-typedef struct {
-    Track *head;                // Голова списка (указатель на первый трек)
-    size_t size;                // Текущее количество треков
+typedef struct
+{
+    Track *head;
+    size_t size;
 } Playlist;
 
-#endif // PLAYLIST_H
+void playlistInit(Playlist *pl);
+
+int playlistPushFront(Playlist *pl, const char *title, const char *artist, int duration);
+
+void playlistPrint(const Playlist *pl);
+
+void playlistFree(Playlist *pl);
+
+int playlistPushBack(Playlist *pl, const char *title, const char *artist, int duration);
+
+Track *playlistFind(const Playlist *pl, const char *title);
+
+int playlistRemoveAt(Playlist *pl, size_t index);
+
+int playlistRemoveByTitle(Playlist *pl, const char *title);
+
+int playlistReverse(Playlist *pl);
+
+#endif

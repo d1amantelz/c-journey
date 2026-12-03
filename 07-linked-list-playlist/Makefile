@@ -1,7 +1,7 @@
 CC = gcc
-CFLAGS = -Wall -Wextra -g
-TARGET = playlist
-SRCS = main.c
+CFLAGS = -Wall -Wextra -g -fsanitize=address
+TARGET = main
+SRCS = main.c playlist.c
 
 all: $(TARGET)
 
