@@ -1,7 +1,7 @@
 CC = gcc
 CFLAGS = -Wall -Wextra -Werror -g -fsanitize=address,undefined
 TARGET = main
-SRCS = main.c history.c
+SRCS = main.c history.c utils.c
 
 .PHONY: all run clean
 

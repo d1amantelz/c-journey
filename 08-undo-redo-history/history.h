@@ -1,7 +1,7 @@
 #ifndef HISTORY_H
 #define HISTORY_H
-#define MAX_BUFFER_SIZE 64
 
+#include "utils.h"
 #include <stddef.h>
 
 typedef struct HistoryNode

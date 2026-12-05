@@ -15,6 +15,7 @@
 | `05` | [**CLI String Processor**](./05-string-processor) | Direct pointer arithmetic (no `<string.h>`), two-pointer in-place mutations (reverse, trim), manual `strstr` with dual scouts, FSM text statistics analyzer, CLI flag dispatcher (`argc`/`argv`) | ✅ Completed |
 | `06` | [**Dynamic 2D String Array**](./06-dynamic-string-array) | Two-level dynamic heap (`char **`), geometric capacity doubling, $O(1)$ in-place pointer swapping sort, index compaction on delete, two-stage deep teardown | ✅ Completed |
 | `07` | [**CLI Playlist (Linked List)**](./07-linked-list-playlist) | Singly Linked List (`Track *next`), dynamic node allocation, $O(1)$ head insertion, node deletion by index/title, in-place three-pointer reversal, `AddressSanitizer` clean | ✅ Completed |
+| `08` | [**CLI Undo / Redo History**](./08-undo-redo-history) | Doubly Linked List (`prev` / `next`), $O(1)$ `Undo`/`Redo` cursor navigation, `Redo` branch pruning on new `Push`, safe `stdin` input module (`utils.c`), `ASan + UBSan` clean | ✅ Completed |
 
 ---
 

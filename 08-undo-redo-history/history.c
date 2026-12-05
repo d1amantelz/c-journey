@@ -120,6 +120,7 @@ void historyUndo(History *history)
         return;
     }
     history->current = history->current->prev;
+    printf("\nThe action has been undone!\n");
 }
 
 void historyRedo(History *history)
@@ -130,4 +131,5 @@ void historyRedo(History *history)
         return;
     }
     history->current = history->current->next;
+    printf("\nThe action has been redone!\n");
 }
