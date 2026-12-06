@@ -21,7 +21,7 @@
 
 ## 🛠️ Tech Stack & Core Competencies
 * **Language:** Pure C (`C99` / `C11`)
-* **Compilers:** `gcc` (with `-Wall -Wextra -g`)
+* **Compilers:** `gcc` (strict flags: `-std=c11 -Wall -Wextra -Werror -pedantic -g`, `ASan` + `UBSan`)
 * **Memory Model:** Stack vs Heap, `malloc`, `realloc`, `free`, memory safety and leak prevention
 * **Data Structures:** Dynamic vectors, nested structures, enums with `COUNT` sentinels
 * **I/O & Persistence:** Robust user input handlers (`getInt`, `getString`), CSV serialization, file streams (`fopen`, `fclose`, `fprintf`, `fgets`)
@@ -31,11 +31,20 @@
 
 ## ⚙️ Quick Start
 
-### Build and Run any project:
+Projects `04–08` ship with a `Makefile`; the latest one (`08`) also enables `ASan`/`UBSan`:
+
 ```bash
-# Example: Running the Expense Tracker
+cd 08-undo-redo-history
+make        # strict flags + AddressSanitizer + UndefinedBehaviorSanitizer
+make run    # build and launch
+make clean  # remove binary, objects and dependency files
+```
+
+Projects `01–03` are single-file builds:
+
+```bash
 cd 03-expense-tracker
-gcc -Wall -Wextra main.c -o main
+gcc -std=c11 -Wall -Wextra -Werror main.c -o main
 ./main
 ```
 
