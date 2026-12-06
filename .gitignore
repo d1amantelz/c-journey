@@ -1,8 +1,14 @@
 # Compiled binaries
 main
+/07-linked-list-playlist/playlist
 *.o
+*.d
 *.out
 *.exe
+*.dSYM/
+
+# Build tooling
+compile_commands.json
 
 # Old raw scratch folder
 studying/
@@ -10,8 +16,11 @@ studying/
 # VS Code directory (optional, keeping repo clean)
 .vscode/
 
+# Generated runtime state
+save.txt
+expenses.csv
+
 # OS and temporary files
 .DS_Store
 *.tmp
 *.swp
-save.txt
