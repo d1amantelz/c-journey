@@ -1,6 +1,7 @@
 # Compiled binaries
 main
 /07-linked-list-playlist/playlist
+/09-priority-queue-heap/tests/test_main
 *.o
 *.d
 *.out
