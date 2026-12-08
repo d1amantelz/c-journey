@@ -1,13 +1,15 @@
 CC = gcc
 CFLAGS = -std=c11 -Wall -Wextra -Werror -pedantic -g -fsanitize=address,undefined
 CPPFLAGS = -I.
+
 TARGET = main
-SRCS = main.c ring_buffer.c heap.c utils.c
+COMMON_SRCS = ring_buffer.c heap.c utils.c
+SRCS = main.c $(COMMON_SRCS)
 OBJS = $(SRCS:.c=.o)
 DEPS = $(OBJS:.o=.d)
 
 TEST_TARGET = tests/test_main
-TEST_SRCS = tests/test_main.c ring_buffer.c heap.c utils.c
+TEST_SRCS = tests/test_main.c $(COMMON_SRCS)
 TEST_OBJS = $(TEST_SRCS:.c=.o)
 TEST_DEPS = $(TEST_OBJS:.o=.d)
 

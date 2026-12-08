@@ -1,8 +1,8 @@
 #include "heap.h"
-#include <stdlib.h>
-#include <stdio.h>
-#include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 static bool isHigherPriority(const Task *a, const Task *b)
 {
@@ -27,14 +27,9 @@ static bool isHigherPriority(const Task *a, const Task *b)
     }
 }
 
-static void sift_up(BinaryHeap *heap)
+static void siftUp(BinaryHeap *heap)
 {
-    if (heap == NULL)
-    {
-        return;
-    }
-
-    if (heap->size < 2)
+    if (heap == NULL || heap->size < 2)
     {
         return;
     }
@@ -50,21 +45,16 @@ static void sift_up(BinaryHeap *heap)
             break;
         }
 
-        Task tmp = heap->data[i];
+        Task swapped = heap->data[i];
         heap->data[i] = heap->data[parent];
-        heap->data[parent] = tmp;
+        heap->data[parent] = swapped;
         i = parent;
     }
 }
 
-static void sift_down(BinaryHeap *heap)
+static void siftDown(BinaryHeap *heap)
 {
-    if (heap == NULL)
-    {
-        return;
-    }
-
-    if (heap->size < 2)
+    if (heap == NULL || heap->size < 2)
     {
         return;
     }
@@ -90,9 +80,9 @@ static void sift_down(BinaryHeap *heap)
             break;
         }
 
-        Task tmp = heap->data[i];
+        Task swapped = heap->data[i];
         heap->data[i] = heap->data[highestChild];
-        heap->data[highestChild] = tmp;
+        heap->data[highestChild] = swapped;
         i = highestChild;
         left = 2 * i + 1;
         right = 2 * i + 2;
@@ -157,7 +147,7 @@ int heapPush(BinaryHeap *heap, const Task *task)
         return -1;
     }
 
-    Task cp = *task;
+    Task copy = *task;
 
     if (heap->size >= heap->capacity)
     {
@@ -173,20 +163,20 @@ int heapPush(BinaryHeap *heap, const Task *task)
             return -1;
         }
 
-        Task *tmp = realloc(heap->data, newCapacity * sizeof *heap->data);
+        Task *grown = realloc(heap->data, newCapacity * sizeof *heap->data);
 
-        if (tmp == NULL)
+        if (grown == NULL)
         {
             return -1;
         }
 
-        heap->data = tmp;
+        heap->data = grown;
         heap->capacity = newCapacity;
     }
 
-    heap->data[heap->size] = cp;
+    heap->data[heap->size] = copy;
     heap->size++;
-    sift_up(heap);
+    siftUp(heap);
     return 0;
 }
 
@@ -205,7 +195,7 @@ int heapPop(BinaryHeap *heap, Task *out)
     *out = heap->data[0];
     heap->data[0] = heap->data[heap->size - 1];
     heap->size--;
-    sift_down(heap);
+    siftDown(heap);
     return 0;
 }
 
@@ -242,13 +232,18 @@ int heapPrint(const BinaryHeap *heap)
         return -1;
     }
 
-    printf("\nID | Task name | Priority | Sequence  (size=%zu, capacity=%zu)\n",
-           heap->size,
-           heap->capacity);
+    printf("\nHeap: size=%zu, capacity=%zu\n", heap->size, heap->capacity);
+    printf("%-4s %-24s %-8s %s\n", "ID", "Name", "Priority", "Seq");
+
+    if (heap->size == 0)
+    {
+        printf("(empty)\n");
+        return 0;
+    }
 
     for (size_t k = 0; k < heap->size; k++)
     {
-        printf("%u | %s | %d | %lu\n",
+        printf("%-4u %-24.24s %-8d %lu\n",
                heap->data[k].id,
                heap->data[k].name,
                heap->data[k].priority,

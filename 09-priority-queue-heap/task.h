@@ -1,7 +1,7 @@
 #ifndef TASK_H
 #define TASK_H
 
-#include "utils.h"
+#define MAX_BUFFER_SIZE 64
 
 /* Единица данных для обоих модулей: кольцевого буфера и кучи. */
 typedef struct

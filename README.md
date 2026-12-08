@@ -16,6 +16,7 @@
 | `06` | [**Dynamic 2D String Array**](./06-dynamic-string-array) | Two-level dynamic heap (`char **`), geometric capacity doubling, $O(1)$ in-place pointer swapping sort, index compaction on delete, two-stage deep teardown | ✅ Completed |
 | `07` | [**CLI Playlist (Linked List)**](./07-linked-list-playlist) | Singly Linked List (`Track *next`), dynamic node allocation, $O(1)$ head insertion, node deletion by index/title, in-place three-pointer reversal, `AddressSanitizer` clean | ✅ Completed |
 | `08` | [**CLI Undo / Redo History**](./08-undo-redo-history) | Doubly Linked List (`prev` / `next`), $O(1)$ `Undo`/`Redo` cursor navigation, `Redo` branch pruning on new `Push`, safe `stdin` input module (`utils.c`), `ASan + UBSan` clean | ✅ Completed |
+| `09` | [**Priority Task Planner (Ring Buffer + Heap)**](./09-priority-queue-heap) | Fixed-capacity ring buffer (`head` / `tail` / `count`), binary max-heap in a flat array (`siftUp` / `siftDown`), geometric `realloc` growth, `(priority DESC, seq ASC)` ordering, loss-free `peek -> push -> pop` transfer, `ASan + UBSan` clean | ✅ Completed |
 
 ---
 
@@ -23,7 +24,7 @@
 * **Language:** Pure C (`C99` / `C11`)
 * **Compilers:** `gcc` (strict flags: `-std=c11 -Wall -Wextra -Werror -pedantic -g`, `ASan` + `UBSan`)
 * **Memory Model:** Stack vs Heap, `malloc`, `realloc`, `free`, memory safety and leak prevention
-* **Data Structures:** Dynamic vectors, nested structures, enums with `COUNT` sentinels
+* **Data Structures:** Dynamic vectors, ring buffers, binary heaps, nested structures, enums with `COUNT` sentinels
 * **I/O & Persistence:** Robust user input handlers (`getInt`, `getString`), CSV serialization, file streams (`fopen`, `fclose`, `fprintf`, `fgets`)
 * **Architectures:** Finite State Machine (FSM), modular multi-file structure
 
@@ -31,10 +32,10 @@
 
 ## ⚙️ Quick Start
 
-Projects `04–08` ship with a `Makefile`; the latest one (`08`) also enables `ASan`/`UBSan`:
+Projects `04–09` ship with a `Makefile`; the latest one (`09`) also enables `ASan`/`UBSan`:
 
 ```bash
-cd 08-undo-redo-history
+cd 09-priority-queue-heap
 make        # strict flags + AddressSanitizer + UndefinedBehaviorSanitizer
 make run    # build and launch
 make clean  # remove binary, objects and dependency files

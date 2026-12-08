@@ -3,7 +3,6 @@
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #define CAP 5
@@ -69,7 +68,7 @@ static void testNullAndUninitialized(void)
     rbPrint(NULL); /* не должно падать */
     rbFree(NULL);
 
-    printf("ok: NULL-guards и пустая инициализация\n");
+    printf("ok: NULL guards and empty init\n");
 }
 
 static void testPushPopFifo(void)
@@ -104,7 +103,7 @@ static void testPushPopFifo(void)
     assert(rb.head == rb.tail);
 
     rbFree(&rb);
-    printf("ok: push/pop FIFO и отказ при переполнении\n");
+    printf("ok: push/pop FIFO and refusal on overflow\n");
 }
 
 static void testWrapAround(void)
@@ -141,7 +140,7 @@ static void testWrapAround(void)
     assert(rbIsEmpty(&rb) == 1);
 
     rbFree(&rb);
-    printf("ok: заворот head/tail и порядок после него\n");
+    printf("ok: head/tail wrap and order after it\n");
 }
 
 static void testPeekDoesNotConsume(void)
@@ -166,10 +165,10 @@ static void testPeekDoesNotConsume(void)
     assert(out.id == 7);
 
     rbFree(&rb);
-    printf("ok: peek не забирает элемент\n");
+    printf("ok: peek does not consume\n");
 }
 
-static void testPrint(const RingBuffer *rb, const char *tag)
+static void showRingBuffer(const RingBuffer *rb, const char *tag)
 {
     printf("ok: rbPrint (%s)\n", tag);
     rbPrint(rb);
@@ -209,7 +208,7 @@ static void testStressFifo(void)
     }
 
     rbFree(&rb);
-    printf("ok: стресс %d раундов, %zu задач, FIFO без потерь\n", ROUNDS, popped);
+    printf("ok: stress %d rounds, %zu tasks, FIFO without loss\n", ROUNDS, popped);
 }
 
 static void testFreeIsIdempotent(void)
@@ -230,7 +229,7 @@ static void testFreeIsIdempotent(void)
     rbFree(&rb);
     assert(rb.data == NULL);
 
-    printf("ok: rbFree идемпотентен\n");
+    printf("ok: rbFree is idempotent\n");
 }
 
 static void testOverflowGuard(void)
@@ -244,7 +243,7 @@ static void testOverflowGuard(void)
     assert(rbInit(&rb, SIZE_MAX / sizeof(Task) + 1) == -1);
     assert(rb.data == NULL);
 
-    printf("ok: capacity * sizeof(Task) не переполняется\n");
+    printf("ok: capacity * sizeof(Task) overflow is rejected\n");
 }
 
 static void testRefusalOnUninitialized(void)
@@ -260,7 +259,7 @@ static void testRefusalOnUninitialized(void)
 
     assert(rbFree(&rb) == 0);
 
-    printf("ok: отказ rbInit при capacity == 0 оставляет буфер безопасным\n");
+    printf("ok: rbInit refusal on capacity == 0 leaves the buffer safe\n");
 }
 
 static void testHeapNullGuards(void)
@@ -277,7 +276,7 @@ static void testHeapNullGuards(void)
     assert(heapFree(&heap) == 0); /* free(NULL) — легально */
     assert(heap.data == NULL);
 
-    printf("ok: heap NULL-guards и free нулевой кучи\n");
+    printf("ok: heap NULL guards and free of a zero heap\n");
 }
 
 static void testHeapInitFree(void)
@@ -294,7 +293,7 @@ static void testHeapInitFree(void)
     assert(heap.size == 0);
     assert(heap.capacity == 0);
 
-    printf("ok: heapInit выделяет data, heapFree обнуляет все поля\n");
+    printf("ok: heapInit allocates data, heapFree resets all fields\n");
 }
 
 static void testHeapFreeIsIdempotent(void)
@@ -310,7 +309,7 @@ static void testHeapFreeIsIdempotent(void)
     assert(heapFree(&heap) == 0);
     assert(heap.data == NULL);
 
-    printf("ok: heapFree идемпотентен\n");
+    printf("ok: heapFree is idempotent\n");
 }
 
 static void testHeapOverflowGuard(void)
@@ -327,7 +326,7 @@ static void testHeapOverflowGuard(void)
 
     assert(heapFree(&heap) == 0);
 
-    printf("ok: heap capacity * sizeof(Task) не переполняется\n");
+    printf("ok: heap capacity * sizeof(Task) overflow is rejected\n");
 }
 
 static void testHeapRefusalOnUninitialized(void)
@@ -343,7 +342,7 @@ static void testHeapRefusalOnUninitialized(void)
 
     assert(heapFree(&heap) == 0);
 
-    printf("ok: отказ heapInit при capacity == 0 оставляет кучу безопасной\n");
+    printf("ok: heapInit refusal on capacity == 0 leaves the heap safe\n");
 }
 
 static void testHeapPushGuards(void)
@@ -367,7 +366,7 @@ static void testHeapPushGuards(void)
     assert(heap.capacity == 1);
 
     heapFree(&heap);
-    printf("ok: heapPush отказывает на NULL и неинициализированной куче\n");
+    printf("ok: heapPush refuses NULL and an uninitialized heap\n");
 }
 
 static void testHeapPushGrowsOnlyWhenFull(void)
@@ -394,7 +393,7 @@ static void testHeapPushGrowsOnlyWhenFull(void)
     assert(heap.capacity == 8);
 
     heapFree(&heap);
-    printf("ok: heapPush растит ёмкость только при заполнении\n");
+    printf("ok: heapPush grows only when full\n");
 }
 
 static void testHeapPushKeepsHeapProperty(void)
@@ -417,7 +416,7 @@ static void testHeapPushKeepsHeapProperty(void)
     assert(heap.data[0].seq == 2); /* из двух девяток первой пришла seq 2 */
 
     heapFree(&heap);
-    printf("ok: heapPush держит инвариант max-heap и тай-брейк по seq\n");
+    printf("ok: heapPush keeps the max-heap invariant and seq tie-break\n");
 }
 
 static void testHeapPushRefusalKeepsHeap(void)
@@ -446,7 +445,7 @@ static void testHeapPushRefusalKeepsHeap(void)
     assert(heapOrderHolds(&heap));
 
     heapFree(&heap);
-    printf("ok: отказ heapPush при переполнении ёмкости не портит кучу\n");
+    printf("ok: heapPush refusal on capacity overflow leaves the heap intact\n");
 }
 
 static void testHeapPushFromOwnData(void)
@@ -468,7 +467,7 @@ static void testHeapPushFromOwnData(void)
     assert(heap.data[1].id == 1);
 
     heapFree(&heap);
-    printf("ok: heapPush принимает указатель внутрь своей же data\n");
+    printf("ok: heapPush accepts a pointer into its own data\n");
 }
 
 static void testHeapPopGuards(void)
@@ -496,7 +495,7 @@ static void testHeapPopGuards(void)
     assert(heapPop(&heap, &out) == -1);
 
     heapFree(&heap);
-    printf("ok: heapPop отказывает на NULL и пустой куче\n");
+    printf("ok: heapPop refuses NULL and an empty heap\n");
 }
 
 static void testHeapPopDescendingOrder(void)
@@ -538,7 +537,7 @@ static void testHeapPopDescendingOrder(void)
     assert(heapPop(&heap, &prev) == -1);
 
     heapFree(&heap);
-    printf("ok: heapPop выдаёт по убыванию приоритета с тай-брейком по seq\n");
+    printf("ok: heapPop returns tasks by descending priority with seq tie-break\n");
 }
 
 static void testHeapPeek(void)
@@ -568,7 +567,7 @@ static void testHeapPeek(void)
     assert(heap.size == 2);
 
     heapFree(&heap);
-    printf("ok: heapPeek отдаёт корень и не извлекает\n");
+    printf("ok: heapPeek returns the root without removing it\n");
 }
 
 static void testHeapIsEmpty(void)
@@ -591,7 +590,7 @@ static void testHeapIsEmpty(void)
     assert(heapIsEmpty(&heap) == 1);
 
     heapFree(&heap);
-    printf("ok: heapIsEmpty отражает размер кучи\n");
+    printf("ok: heapIsEmpty reflects the heap size\n");
 }
 
 static void testHeapPrint(void)
@@ -610,7 +609,7 @@ static void testHeapPrint(void)
     assert(heapPrint(&heap) == 0);
 
     heapFree(&heap);
-    printf("ok: heapPrint не падает на пустой и непустой куче\n");
+    printf("ok: heapPrint works on empty and non-empty heaps\n");
 }
 
 int main(void)
@@ -627,13 +626,15 @@ int main(void)
     for (unsigned i = 1; i <= 3; i++)
     {
         Task t = makeTask(i, i == 1 ? "uart rx" : (i == 2 ? "timer" : "button"), 10 - (int)i);
+        t.seq = i;
         assert(rbPush(&demo, &t) == 0);
     }
     Task out = {0};
     assert(rbPop(&demo, &out) == 0);
     Task fourth = makeTask(4, "log flush", 1);
+    fourth.seq = 4;
     assert(rbPush(&demo, &fourth) == 0);
-    testPrint(&demo, "после заворота");
+    showRingBuffer(&demo, "after wrap");
     rbFree(&demo);
 
     testStressFifo();

@@ -1,7 +1,7 @@
 #include "ring_buffer.h"
-#include <stdlib.h>
-#include <stdio.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 int rbInit(RingBuffer *rb, size_t capacity)
 {
@@ -80,15 +80,23 @@ int rbPrint(const RingBuffer *rb)
         return -1;
     }
 
-    printf("\nID | Task name | Priority | Sequence  (head=%zu, tail=%zu, count=%zu)\n",
+    printf("\nRing buffer: head=%zu, tail=%zu, count=%zu, capacity=%zu\n",
            rb->head,
            rb->tail,
-           rb->count);
+           rb->count,
+           rb->capacity);
+    printf("%-4s %-24s %-8s %s\n", "ID", "Name", "Priority", "Seq");
+
+    if (rb->count == 0)
+    {
+        printf("(empty)\n");
+        return 0;
+    }
 
     for (size_t k = 0; k < rb->count; k++)
     {
         size_t idx = (k + rb->head) % rb->capacity;
-        printf("%u | %s | %d | %lu\n",
+        printf("%-4u %-24.24s %-8d %lu\n",
                rb->data[idx].id,
                rb->data[idx].name,
                rb->data[idx].priority,
