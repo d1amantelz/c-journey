@@ -2,6 +2,7 @@
 main
 /07-linked-list-playlist/playlist
 /09-priority-queue-heap/tests/test_main
+/10-rpn-calculator/tests/test_main
 *.o
 *.d
 *.out
