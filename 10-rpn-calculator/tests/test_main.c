@@ -16,8 +16,8 @@
 
 #define ENABLE_TOKEN_BLOCK 1
 #define ENABLE_LEXER_BLOCK 1
-#define ENABLE_RPN_BLOCK 0
-#define ENABLE_EVAL_BLOCK 0
+#define ENABLE_RPN_BLOCK 1
+#define ENABLE_EVAL_BLOCK 1
 
 #define ANSI_RESET "\x1b[0m"
 #define ANSI_GREEN "\x1b[32m"
@@ -517,6 +517,7 @@ static void runRpnBlock(void)
     checkRpnText("multiplication first", "2 + 3 * 4", "2 3 4 * +");
     checkRpnText("redundant parens", "((1+2))", "1 2 +");
     checkRpnText("single number", "7", "7");
+    checkRpnText("low-prio op after high-prio inside parens", "(1 + 2 * 3 - 4)", "1 2 3 * + 4 -");
 
     TokenList emptyInfix;
     TokenList rpn;
@@ -537,6 +538,22 @@ static void runRpnBlock(void)
     const Token strayOpen[] = {TOKEN_LPAREN, TOKEN_NUMBER(1.0)};
     checkInfixError("stray open paren rejects", strayOpen, sizeof strayOpen / sizeof *strayOpen,
                     CALC_ERR_PAREN);
+
+    const Token doubleOp[] = {TOKEN_NUMBER(1.0), TOKEN_OP(OP_ADD), TOKEN_OP(OP_MUL), TOKEN_NUMBER(2.0)};
+    checkInfixError("double operator rejects", doubleOp, sizeof doubleOp / sizeof *doubleOp,
+                    CALC_ERR_SYNTAX);
+
+    const Token leadingOp[] = {TOKEN_OP(OP_ADD), TOKEN_NUMBER(2.0)};
+    checkInfixError("leading operator rejects", leadingOp, sizeof leadingOp / sizeof *leadingOp,
+                    CALC_ERR_SYNTAX);
+
+    const Token numBeforeLparen[] = {TOKEN_NUMBER(2.0), TOKEN_LPAREN, TOKEN_NUMBER(3.0), TOKEN_RPAREN};
+    checkInfixError("number before lparen rejects", numBeforeLparen,
+                    sizeof numBeforeLparen / sizeof *numBeforeLparen, CALC_ERR_SYNTAX);
+
+    const Token emptyParensPlus[] = {TOKEN_LPAREN, TOKEN_RPAREN, TOKEN_OP(OP_ADD), TOKEN_NUMBER(1.0)};
+    checkInfixError("empty parens before op rejects", emptyParensPlus,
+                    sizeof emptyParensPlus / sizeof *emptyParensPlus, CALC_ERR_SYNTAX);
 
     const Token sample[] = {TOKEN_NUMBER(1.0), TOKEN_OP(OP_ADD), TOKEN_NUMBER(2.0)};
     TokenList sampleInfix;

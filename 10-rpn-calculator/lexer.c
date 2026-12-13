@@ -68,6 +68,23 @@ CalcStatus lexExpression(const char *expr, TokenList *outTokens)
                 return CALC_ERR_SYNTAX;
             }
 
+            int dots = 0;
+            for (const char *p = expr; p < end; p++)
+            {
+                if (*p == '.')
+                {
+                    dots++;
+                    if (dots > 1)
+                    {
+                        return CALC_ERR_SYNTAX;
+                    }
+                }
+                else if (!isdigit((unsigned char)*p))
+                {
+                    return CALC_ERR_SYNTAX;
+                }
+            }
+
             tok.number = result;
             tok.type = TOK_NUMBER;
             expr = end;
