@@ -11,7 +11,7 @@
 /* Индексирует строку: alnum-последовательности в нижнем регистре, обрезка до 63. 0 / -1. */
 int waIndexText(HashTable *ht, const char *text);
 
-/* Индексирует текстовый файл построчно через fgets. 0 / -1 (NULL, fopen). */
+/* Индексирует текстовый файл посимвольно через fgetc. 0 / -1 (NULL, fopen). */
 int waIndexFile(HashTable *ht, const char *filepath);
 
 /* Печатает до topN слов по убыванию count (при равенстве — по возрастанию ключа). 0 / -1. */

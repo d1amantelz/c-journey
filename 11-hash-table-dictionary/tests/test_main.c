@@ -10,6 +10,10 @@
 /* Colored layers from spec section 5: table -> collisions/removal -> rehashing -> analyzer.
    Run one layer by name, or every enabled layer without arguments.
 
+   With ENABLE_COMPACT_OUTPUT == 1 a green layer prints one [PASS ALL] line and a failed
+   layer prints PASSED/FAILED plus failed checks only. Set it to 0 for the old full
+   output; -v / --verbose forces full output even in compact mode.
+
    Flip a switch to 1 only when its layer stops being a stub: a disabled layer is
    skipped in the full run and reports a note when requested alone. */
 
@@ -17,10 +21,16 @@
 #define ENABLE_COLLISIONS_BLOCK 1
 #define ENABLE_REHASH_BLOCK 1
 #define ENABLE_ANALYZER_BLOCK 1
+#define ENABLE_COMPACT_OUTPUT 1
 
 #define MAX_BLOCK_COUNT 4
 #define STRESS_UNIQUE_WORDS 1000
 #define KEY_SIZE 32
+#define MAX_STORED_FAILURES 512
+#define FAILURE_WHAT_SIZE 192
+#define FAILURE_VALUE_SIZE 32
+#define WA_FILE_FIXTURE_PATH "tests/.wa_index_file_fixture.tmp"
+#define WA_FILE_LONG_CHARS (5 * WA_MAX_WORD_LEN)
 
 /* Pre-filled *outCount: a failed htGet must leave this value behind (spec 4.1). */
 #define OUT_COUNT_SENTINEL ((size_t)424242)
@@ -31,27 +41,65 @@
 #define ANSI_YELLOW "\x1b[33m"
 #define ANSI_CYAN "\x1b[36m"
 
+typedef struct
+{
+    char what[FAILURE_WHAT_SIZE];
+    char expected[FAILURE_VALUE_SIZE];
+    char actual[FAILURE_VALUE_SIZE];
+} FailureRecord;
+
 static int gPassed = 0;
 static int gFailed = 0;
+static bool gVerbose = (ENABLE_COMPACT_OUTPUT == 0);
+static FailureRecord gFailures[MAX_STORED_FAILURES];
+static int gFailureCount = 0;
 static const char *gSkipped[MAX_BLOCK_COUNT];
 static int gSkippedCount = 0;
+
+static void printFailure(const char *what, const char *expected, const char *actual)
+{
+    printf(ANSI_RED "[FAIL]" ANSI_RESET " %s\n", what);
+    printf(ANSI_YELLOW "       expected: %s\n       actual:   %s\n" ANSI_RESET, expected, actual);
+}
 
 static void passLine(const char *what)
 {
     gPassed++;
-    printf(ANSI_GREEN "[PASS]" ANSI_RESET " %s\n", what);
+
+    if (gVerbose)
+    {
+        printf(ANSI_GREEN "[PASS]" ANSI_RESET " %s\n", what);
+    }
 }
 
 static void failLine(const char *what, const char *expected, const char *actual)
 {
     gFailed++;
-    printf(ANSI_RED "[FAIL]" ANSI_RESET " %s\n", what);
-    printf(ANSI_YELLOW "       expected: %s\n       actual:   %s\n" ANSI_RESET, expected, actual);
+
+    if (gVerbose)
+    {
+        printFailure(what, expected, actual);
+        return;
+    }
+
+    if (gFailureCount < MAX_STORED_FAILURES)
+    {
+        FailureRecord *slot = &gFailures[gFailureCount++];
+
+        snprintf(slot->what, sizeof slot->what, "%s", what);
+        snprintf(slot->expected, sizeof slot->expected, "%s", expected);
+        snprintf(slot->actual, sizeof slot->actual, "%s", actual);
+    }
 }
 
 static void blockHeader(const char *title)
 {
-    printf("\n" ANSI_CYAN "=== %s ===" ANSI_RESET "\n", title);
+    gFailureCount = 0;
+
+    if (gVerbose)
+    {
+        printf("\n" ANSI_CYAN "=== %s ===" ANSI_RESET "\n", title);
+    }
 }
 
 static void blockSummary(const char *title, int passMark, int failMark)
@@ -59,13 +107,32 @@ static void blockSummary(const char *title, int passMark, int failMark)
     int passed = gPassed - passMark;
     int failed = gFailed - failMark;
 
-    if (failed == 0)
+    if (gVerbose)
     {
-        printf(ANSI_GREEN "--- %s: %d/%d checks passed" ANSI_RESET "\n", title, passed, passed);
+        if (failed == 0)
+        {
+            printf(ANSI_GREEN "--- %s: %d/%d checks passed" ANSI_RESET "\n", title, passed, passed);
+            return;
+        }
+
+        printf(ANSI_RED "--- %s: %d passed, %d failed" ANSI_RESET "\n", title, passed, failed);
         return;
     }
 
-    printf(ANSI_RED "--- %s: %d passed, %d failed" ANSI_RESET "\n", title, passed, failed);
+    if (failed == 0)
+    {
+        printf(ANSI_GREEN "[PASS ALL] %s (%d/%d)" ANSI_RESET "\n", title, passed, passed);
+        return;
+    }
+
+    printf(ANSI_RED "[FAIL] %s: PASSED: %d, FAILED: %d" ANSI_RESET "\n", title, passed, failed);
+
+    for (int i = 0; i < gFailureCount; i++)
+    {
+        printFailure(gFailures[i].what, gFailures[i].expected, gFailures[i].actual);
+    }
+
+    gFailureCount = 0;
 }
 
 static void skipBlock(const char *name)
@@ -490,6 +557,25 @@ static void runRehashBlock(void)
 
 /* ---------------------------------------------------------------- layer 4 --- */
 
+static bool writeTextFile(const char *path, const char *content)
+{
+    FILE *fp = fopen(path, "w");
+
+    if (fp == NULL)
+    {
+        return false;
+    }
+
+    bool ok = fputs(content, fp) >= 0;
+
+    if (fclose(fp) != 0)
+    {
+        ok = false;
+    }
+
+    return ok;
+}
+
 static void runAnalyzerBlock(void)
 {
     blockHeader("layer 4: analyzer, NULL guards, empty input");
@@ -561,6 +647,98 @@ static void runAnalyzerBlock(void)
     checkInt("long word tail leaves no residual key", 0, htContains(&ht, "a"));
 
     checkInt("waIndexText(&ht, \"\") succeeds", 0, waIndexText(&ht, ""));
+
+    /* waIndexFile on real file fixtures (removed below on every path). */
+    HashTable fileHt;
+    memset(&fileHt, 0, sizeof fileHt);
+    int fileInitStatus = htInit(&fileHt, 0);
+
+    checkInt("htInit(&fileHt, 0) succeeds", 0, fileInitStatus);
+
+    if (fileInitStatus == 0)
+    {
+        bool fixtureWritten = writeTextFile(WA_FILE_FIXTURE_PATH, "Hello, hello!\nC11? cat_dog\n");
+
+        checkBool("file fixture was written", true, fixtureWritten);
+
+        if (fixtureWritten)
+        {
+            checkInt("waIndexFile indexes a real file", 0, waIndexFile(&fileHt, WA_FILE_FIXTURE_PATH));
+            checkSize("file indexing finds four unique words", 4, fileHt.count);
+            checkInt("file indexing finds hello", 1, htContains(&fileHt, "hello"));
+            checkInt("file indexing finds c11", 1, htContains(&fileHt, "c11"));
+            checkInt("file indexing splits cat_dog at underscore", 1, htContains(&fileHt, "cat"));
+            checkInt("file indexing indexes the second half of cat_dog", 1, htContains(&fileHt, "dog"));
+
+            count = 0;
+            checkInt("htGet(&fileHt, \"hello\", &count) succeeds", 0, htGet(&fileHt, "hello", &count));
+            checkSize("hello counted twice in the file", 2, count);
+
+            checkInt("second waIndexFile pass succeeds", 0, waIndexFile(&fileHt, WA_FILE_FIXTURE_PATH));
+            checkSize("second pass keeps the unique count", 4, fileHt.count);
+            checkInt("htGet(&fileHt, \"hello\", &count) after second pass", 0, htGet(&fileHt, "hello", &count));
+            checkSize("second pass accumulates hello count", 4, count);
+
+            fixtureWritten = writeTextFile(WA_FILE_FIXTURE_PATH, "alpha beta");
+
+            checkBool("EOF fixture was written", true, fixtureWritten);
+
+            if (fixtureWritten)
+            {
+                size_t countBeforeEof = fileHt.count;
+
+                checkInt("waIndexFile indexes a file without a trailing newline", 0,
+                         waIndexFile(&fileHt, WA_FILE_FIXTURE_PATH));
+                checkInt("word touching EOF is flushed", 1, htContains(&fileHt, "beta"));
+                checkInt("word before EOF is indexed", 1, htContains(&fileHt, "alpha"));
+                checkSize("both EOF words are indexed", countBeforeEof + 2, fileHt.count);
+            }
+
+            char longText[WA_FILE_LONG_CHARS + 16];
+
+            memset(longText, 'Z', WA_FILE_LONG_CHARS);
+            memcpy(longText + WA_FILE_LONG_CHARS, " omega\n", 8);
+
+            fixtureWritten = writeTextFile(WA_FILE_FIXTURE_PATH, longText);
+
+            checkBool("long-word fixture was written", true, fixtureWritten);
+
+            if (fixtureWritten)
+            {
+                char truncatedZ[WA_MAX_WORD_LEN];
+                char tooLongZ[WA_MAX_WORD_LEN + 1];
+                size_t countBeforeLong = fileHt.count;
+
+                memset(truncatedZ, 'z', WA_MAX_WORD_LEN - 1);
+                truncatedZ[WA_MAX_WORD_LEN - 1] = '\0';
+                memset(tooLongZ, 'z', WA_MAX_WORD_LEN);
+                tooLongZ[WA_MAX_WORD_LEN] = '\0';
+
+                checkInt("waIndexFile handles a word longer than the read buffer", 0,
+                         waIndexFile(&fileHt, WA_FILE_FIXTURE_PATH));
+                checkInt("long word is truncated to WA_MAX_WORD_LEN - 1", 1, htContains(&fileHt, truncatedZ));
+                checkInt("long word leaves no 64-char key", 0, htContains(&fileHt, tooLongZ));
+                checkInt("long word keeps the following word", 1, htContains(&fileHt, "omega"));
+                checkSize("long word adds exactly two keys", countBeforeLong + 2, fileHt.count);
+            }
+
+            fixtureWritten = writeTextFile(WA_FILE_FIXTURE_PATH, "");
+
+            checkBool("empty fixture was written", true, fixtureWritten);
+
+            if (fixtureWritten)
+            {
+                size_t countBeforeEmpty = fileHt.count;
+
+                checkInt("waIndexFile on an empty file succeeds", 0, waIndexFile(&fileHt, WA_FILE_FIXTURE_PATH));
+                checkSize("empty file does not change the unique count", countBeforeEmpty, fileHt.count);
+            }
+        }
+
+        remove(WA_FILE_FIXTURE_PATH);
+        htFree(&fileHt);
+    }
+
     checkInt("waPrintTopWords(&ht, 2) succeeds", 0, waPrintTopWords(&ht, 2));
     checkInt("waPrintTopWords(&ht, 0) succeeds", 0, waPrintTopWords(&ht, 0));
 
@@ -577,14 +755,32 @@ static void runAnalyzerBlock(void)
 
 static void printUsage(const char *program)
 {
-    printf("usage: %s [table|collisions|rehash|analyzer]\n", program);
+    printf("usage: %s [table|collisions|rehash|analyzer] [-v|--verbose]\n", program);
 }
 
 int main(int argc, char **argv)
 {
-    const char *only = argc > 1 ? argv[1] : NULL;
+    const char *only = NULL;
     bool selected = false;
     int ranCount = 0;
+
+    for (int i = 1; i < argc; i++)
+    {
+        if (strcmp(argv[i], "-v") == 0 || strcmp(argv[i], "--verbose") == 0)
+        {
+            gVerbose = true;
+        }
+        else if (only == NULL)
+        {
+            only = argv[i];
+        }
+        else
+        {
+            fprintf(stderr, "unexpected argument: %s\n", argv[i]);
+            printUsage(argv[0]);
+            return EXIT_FAILURE;
+        }
+    }
 
     if (only == NULL || strcmp(only, "table") == 0)
     {

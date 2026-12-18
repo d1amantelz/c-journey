@@ -1,7 +1,29 @@
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "word_analyzer.h"
+
+#define MIN(a, b) (((a) < (b)) ? (a) : (b))
+
+static int comparator(const void *a, const void *b)
+{
+    const HashEntry *x = *((const HashEntry *const *)a);
+    const HashEntry *y = *((const HashEntry *const *)b);
+
+    if (x->count > y->count)
+    {
+        return -1;
+    }
+    else if (x->count < y->count)
+    {
+        return 1;
+    }
+    else
+    {
+        return strcmp(x->key, y->key);
+    }
+}
 
 static void terminateWord(char *buffer, size_t len)
 {
@@ -58,18 +80,114 @@ int waIndexText(HashTable *ht, const char *text)
     return 0;
 }
 
-/* TODO (Слой 4): fopen / fgets в буфер / waIndexText / fclose на всех путях выхода. */
 int waIndexFile(HashTable *ht, const char *filepath)
 {
-    (void)ht;
-    (void)filepath;
-    return -1;
+    if (ht == NULL || filepath == NULL)
+    {
+        return -1;
+    }
+
+    char word[WA_MAX_WORD_LEN];
+    int status = 0;
+    size_t len = 0;
+    FILE *fp = fopen(filepath, "r");
+
+    if (fp == NULL)
+    {
+        return -1;
+    }
+
+    int c;
+
+    while ((c = fgetc(fp)) != EOF)
+    {
+        unsigned char ch = (unsigned char)c;
+        if (isalnum(ch) != 0)
+        {
+            if (len < (WA_MAX_WORD_LEN - 1))
+            {
+                word[len++] = (char)tolower(ch);
+            }
+        }
+        else
+        {
+            if (len > 0)
+            {
+                terminateWord(word, len);
+                if (htIncrement(ht, word) != 0)
+                {
+                    status = -1;
+                    goto cleanup;
+                }
+            }
+
+            len = 0;
+        }
+    }
+
+    if (ferror(fp))
+    {
+        status = -1;
+        goto cleanup;
+    }
+
+    if (len > 0)
+    {
+        terminateWord(word, len);
+        if (htIncrement(ht, word) != 0)
+        {
+            status = -1;
+            goto cleanup;
+        }
+    }
+
+cleanup:
+    if (fclose(fp) == EOF)
+    {
+        status = -1;
+    }
+    return status;
 }
 
-/* TODO (Слой 4): htCollectEntries, qsort по count убыв. и strcmp возр., печать до topN, free. */
 int waPrintTopWords(const HashTable *ht, size_t topN)
 {
-    (void)ht;
-    (void)topN;
-    return -1;
+    if (ht == NULL)
+    {
+        return -1;
+    }
+
+    if (topN == 0)
+    {
+        return 0;
+    }
+
+    const HashEntry **arr = NULL;
+    int status = 0;
+    size_t size = 0;
+    size_t limit;
+
+    if (htCollectEntries(ht, &arr, &size) < 0)
+    {
+        status = -1;
+        goto cleanup;
+    }
+
+    if (size == 0)
+    {
+        status = 0;
+        goto cleanup;
+    }
+
+    qsort(arr, size, sizeof(arr[0]), comparator);
+    limit = MIN(topN, size);
+
+    printf("LIST OF TOP %zu WORDS:\n", limit);
+    for (size_t idx = 0; idx < limit; idx++)
+    {
+        printf("  %zu. WORD -> %s;\n     COUNT -> %zu\n", idx + 1, arr[idx]->key, arr[idx]->count);
+    }
+
+cleanup:
+    free(arr);
+    return status;
 }
