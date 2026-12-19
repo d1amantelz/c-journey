@@ -1,13 +1,21 @@
-#include <stdbool.h>
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
-
 #include "hash_table.h"
-#include "utils.h"
 #include "word_analyzer.h"
+#include "utils.h"
 
-/* Сколько слов по умолчанию показывает пункт меню "Top words". */
 #define MENU_TOP_WORDS 5
+
+static void toLowercase(char string[])
+{
+    while (*string != '\0')
+    {
+        unsigned char ch = (unsigned char)*string;
+        *string = (char)tolower(ch);
+        string++;
+    }
+}
 
 static void printMenu(void)
 {
@@ -23,154 +31,142 @@ static void printMenu(void)
     printf("choice: ");
 }
 
-/* TODO (Слой 4): клавиатурный ввод сейчас уходит в словарь как есть; привести к нижнему регистру. */
-
 int main(void)
 {
-    HashTable table = {0};
-    bool running = true;
 
-    if (htInit(&table, 0) != 0)
+    HashTable ht = {0};
+
+    if (htInit(&ht, 0) != 0)
     {
-        fprintf(stderr, "error: hash table initialization failed\n");
+        fprintf(stderr, "error: hash table initialization failed!\n");
         return EXIT_FAILURE;
     }
 
-    while (running)
+    while (1)
     {
         printMenu();
         int choice = getInt();
 
         switch (choice)
         {
-            case 1:
+        case 1:
+        {
+            char text[MAX_BUFFER_SIZE];
+
+            printf("text: ");
+            getString(text, MAX_BUFFER_SIZE);
+
+            if (waIndexText(&ht, text) != 0)
             {
-                char text[MAX_BUFFER_SIZE];
-
-                printf("text: ");
-                getString(text, MAX_BUFFER_SIZE);
-
-                if (waIndexText(&table, text) != 0)
-                {
-                    fprintf(stderr, "error: text indexing failed\n");
-                }
-                else
-                {
-                    printf("indexed, unique words: %zu\n", table.count);
-                }
-
-                break;
+                fprintf(stderr, "\nerror: text indexing failed\n");
+            }
+            else
+            {
+                printf("\nindexed, unique words: %zu\n", ht.count);
             }
 
-            case 2:
+            break;
+        }
+        case 2:
+        {
+            char filepath[MAX_BUFFER_SIZE];
+
+            printf("path: ");
+            getString(filepath, MAX_BUFFER_SIZE);
+
+            if (waIndexFile(&ht, filepath) != 0)
             {
-                char filepath[MAX_BUFFER_SIZE];
-
-                printf("path: ");
-                getString(filepath, MAX_BUFFER_SIZE);
-
-                if (waIndexFile(&table, filepath) != 0)
-                {
-                    fprintf(stderr, "error: couldn't index '%s'\n", filepath);
-                }
-                else
-                {
-                    printf("indexed, unique words: %zu\n", table.count);
-                }
-
-                break;
+                fprintf(stderr, "\nerror: couldn't index '%s'\n", filepath);
+            }
+            else
+            {
+                printf("\nindexed, unique words: %zu\n", ht.count);
             }
 
-            case 3:
+            break;
+        }
+        case 3:
+        {
+            char word[MAX_BUFFER_SIZE];
+            size_t count = 0;
+
+            printf("word: ");
+            getString(word, MAX_BUFFER_SIZE);
+            toLowercase(word);
+
+            if (htGet(&ht, word, &count) != 0)
             {
-                char word[MAX_BUFFER_SIZE];
-                size_t count = 0;
-
-                printf("word: ");
-                getString(word, MAX_BUFFER_SIZE);
-
-                if (htGet(&table, word, &count) != 0)
-                {
-                    printf("'%s' is not in the dictionary\n", word);
-                }
-                else
-                {
-                    printf("'%s' appears %zu time(s)\n", word, count);
-                }
-
-                break;
+                printf("\n'%s' is not in the dictionary\n", word);
+            }
+            else
+            {
+                printf("\n'%s' appears %zu time(s)\n", word, count);
             }
 
-            case 4:
+            break;
+        }
+        case 4:
+        {
+            char word[MAX_BUFFER_SIZE];
+
+            printf("word: ");
+            getString(word, MAX_BUFFER_SIZE);
+            toLowercase(word);
+
+            if (htRemove(&ht, word) != 0)
             {
-                char word[MAX_BUFFER_SIZE];
-
-                printf("word: ");
-                getString(word, MAX_BUFFER_SIZE);
-
-                if (htRemove(&table, word) != 0)
-                {
-                    printf("'%s' is not in the dictionary\n", word);
-                }
-                else
-                {
-                    printf("'%s' removed\n", word);
-                }
-
-                break;
+                printf("\n'%s' is not in the dictionary\n", word);
+            }
+            else
+            {
+                printf("\n'%s' removed\n", word);
             }
 
-            case 5:
+            break;
+        }
+        case 5:
+        {
+            if (waPrintTopWords(&ht, MENU_TOP_WORDS) != 0)
             {
-                if (waPrintTopWords(&table, MENU_TOP_WORDS) != 0)
-                {
-                    fprintf(stderr, "error: couldn't print top words\n");
-                }
-
-                break;
+                fprintf(stderr, "\nerror: couldn't print top words\n");
             }
 
-            case 6:
-            {
-                printf("capacity:   %zu\n", table.capacity);
-                printf("unique:     %zu\n", table.count);
-                printf("load:       %.4f\n", htLoadFactor(&table));
-                printf("collisions: %zu\n", table.collisions);
+            break;
+        }
+        case 6:
+        {
+            printf("\ncapacity:       %zu\n", ht.capacity);
+            printf("unique:         %zu\n", ht.count);
+            printf("load:           %.4f\n", htLoadFactor(&ht));
+            printf("collisions:     %zu\n", ht.collisions);
+            break;
+        }
+        case 7:
+        {
+            htFree(&ht);
 
-                break;
+            if (htInit(&ht, 0))
+            {
+                fprintf(stderr, "\nerror: hash table re-initialization failed\n");
+                return EXIT_FAILURE;
+            }
+            else
+            {
+                printf("\ndictionary cleared\n");
             }
 
-            case 7:
-            {
-                htFree(&table);
-
-                if (htInit(&table, 0) != 0)
-                {
-                    fprintf(stderr, "error: hash table re-initialization failed\n");
-                    return EXIT_FAILURE;
-                }
-
-                printf("dictionary cleared\n");
-
-                break;
-            }
-
-            case 0:
-            {
-                running = false;
-                break;
-            }
-
-            default:
-            {
-                printf("invalid choice\n");
-                break;
-            }
+            break;
+        }
+        case 0:
+        {
+            htFree(&ht);
+            printf("\nbye\n");
+            return EXIT_SUCCESS;
+        }
+        default:
+        {
+            printf("\ninvalid choice\n");
+        }
         }
     }
-
-    htFree(&table);
-    printf("bye\n");
-
-    return EXIT_SUCCESS;
 }

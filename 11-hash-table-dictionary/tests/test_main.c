@@ -1,8 +1,11 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "hash_table.h"
 #include "word_analyzer.h"
@@ -28,7 +31,7 @@
 #define KEY_SIZE 32
 #define MAX_STORED_FAILURES 512
 #define FAILURE_WHAT_SIZE 192
-#define FAILURE_VALUE_SIZE 32
+#define FAILURE_VALUE_SIZE 512
 #define WA_FILE_FIXTURE_PATH "tests/.wa_index_file_fixture.tmp"
 #define WA_FILE_LONG_CHARS (5 * WA_MAX_WORD_LEN)
 
@@ -223,6 +226,17 @@ static void checkBool(const char *what, bool expected, bool actual)
     }
 
     failLine(what, expected ? "true" : "false", actual ? "true" : "false");
+}
+
+static void checkText(const char *what, const char *expected, const char *actual)
+{
+    if (strcmp(expected, actual) == 0)
+    {
+        passLine(what);
+        return;
+    }
+
+    failLine(what, expected, actual);
 }
 
 /* Walks one bucket without touching table internals beyond the public layout. */
@@ -576,6 +590,96 @@ static bool writeTextFile(const char *path, const char *content)
     return ok;
 }
 
+static bool captureTopWords(const HashTable *ht, size_t topN, int *outStatus, char *out, size_t outSize)
+{
+    size_t used = 0;
+    bool ok = false;
+    int fds[2] = {-1, -1};
+    int savedStdout = -1;
+
+    if (out == NULL || outSize == 0)
+    {
+        return false;
+    }
+
+    out[0] = '\0';
+
+    if (pipe(fds) != 0)
+    {
+        return false;
+    }
+
+    fflush(stdout);
+    savedStdout = dup(STDOUT_FILENO);
+
+    if (savedStdout < 0)
+    {
+        goto cleanup;
+    }
+
+    if (dup2(fds[1], STDOUT_FILENO) < 0)
+    {
+        goto cleanup;
+    }
+
+    close(fds[1]);
+    fds[1] = -1;
+
+    *outStatus = waPrintTopWords(ht, topN);
+    fflush(stdout);
+
+    if (dup2(savedStdout, STDOUT_FILENO) < 0)
+    {
+        goto cleanup;
+    }
+
+    close(savedStdout);
+    savedStdout = -1;
+
+    while (used + 1 < outSize)
+    {
+        ssize_t bytesRead = read(fds[0], out + used, outSize - 1 - used);
+
+        if (bytesRead < 0)
+        {
+            goto cleanup;
+        }
+
+        if (bytesRead == 0)
+        {
+            break;
+        }
+
+        used += (size_t)bytesRead;
+    }
+
+    out[used] = '\0';
+    ok = true;
+
+cleanup:
+    if (fds[1] >= 0)
+    {
+        close(fds[1]);
+    }
+
+    if (fds[0] >= 0)
+    {
+        close(fds[0]);
+    }
+
+    if (savedStdout >= 0)
+    {
+        if (dup2(savedStdout, STDOUT_FILENO) < 0)
+        {
+            ok = false;
+        }
+
+        close(savedStdout);
+    }
+
+    return ok;
+}
+
 static void runAnalyzerBlock(void)
 {
     blockHeader("layer 4: analyzer, NULL guards, empty input");
@@ -741,6 +845,48 @@ static void runAnalyzerBlock(void)
 
     checkInt("waPrintTopWords(&ht, 2) succeeds", 0, waPrintTopWords(&ht, 2));
     checkInt("waPrintTopWords(&ht, 0) succeeds", 0, waPrintTopWords(&ht, 0));
+
+    HashTable topHt;
+    memset(&topHt, 0, sizeof topHt);
+    int topInitStatus = htInit(&topHt, 0);
+
+    checkInt("htInit(&topHt, 0) succeeds", 0, topInitStatus);
+
+    if (topInitStatus == 0)
+    {
+        checkInt("htIncrement(&topHt, \"beta\")", 0, htIncrement(&topHt, "beta"));
+        checkInt("htIncrement(&topHt, \"alpha\")", 0, htIncrement(&topHt, "alpha"));
+        checkInt("htIncrement(&topHt, \"gamma\")", 0, htIncrement(&topHt, "gamma"));
+        checkInt("htIncrement(&topHt, \"delta\")", 0, htIncrement(&topHt, "delta"));
+        checkInt("htIncrement(&topHt, \"beta\") again", 0, htIncrement(&topHt, "beta"));
+        checkInt("htIncrement(&topHt, \"alpha\") again", 0, htIncrement(&topHt, "alpha"));
+        checkInt("htIncrement(&topHt, \"gamma\") again", 0, htIncrement(&topHt, "gamma"));
+        checkInt("htIncrement(&topHt, \"gamma\") a third time", 0, htIncrement(&topHt, "gamma"));
+
+        char captured[512];
+        int topStatus = -99;
+        bool capturedOk = captureTopWords(&topHt, 3, &topStatus, captured, sizeof captured);
+
+        checkBool("stdout capture for waPrintTopWords succeeds", true, capturedOk);
+        checkInt("waPrintTopWords(&topHt, 3) succeeds", 0, topStatus);
+        checkText("waPrintTopWords sorts by count and breaks ties alphabetically",
+                  "LIST OF TOP 3 WORDS:\n"
+                  "  1. WORD -> gamma;\n"
+                  "     COUNT -> 3\n"
+                  "  2. WORD -> alpha;\n"
+                  "     COUNT -> 2\n"
+                  "  3. WORD -> beta;\n"
+                  "     COUNT -> 2\n",
+                  captured);
+
+        topStatus = -99;
+        capturedOk = captureTopWords(&topHt, 0, &topStatus, captured, sizeof captured);
+        checkBool("stdout capture for topN == 0 succeeds", true, capturedOk);
+        checkInt("waPrintTopWords(&topHt, 0) succeeds", 0, topStatus);
+        checkText("waPrintTopWords(&topHt, 0) prints nothing", "", captured);
+
+        htFree(&topHt);
+    }
 
     htFree(&ht);
     checkBool("htFree clears the buckets", true, ht.buckets == NULL);
