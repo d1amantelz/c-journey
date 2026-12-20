@@ -4,6 +4,7 @@ main
 /09-priority-queue-heap/tests/test_main
 /10-rpn-calculator/tests/test_main
 /11-hash-table-dictionary/tests/test_main
+/12-bst-autocomplete/tests/test_main
 *.o
 *.d
 *.out
