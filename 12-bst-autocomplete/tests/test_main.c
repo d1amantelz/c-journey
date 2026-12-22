@@ -15,9 +15,9 @@
    Flip a switch to 1 only when its layer stops being a stub: a disabled layer is
    skipped in the full run and reports a note when requested alone. */
 
-#define ENABLE_TREE_BLOCK 0
-#define ENABLE_PREFIX_BLOCK 0
-#define ENABLE_REMOVE_BLOCK 0
+#define ENABLE_TREE_BLOCK 1
+#define ENABLE_PREFIX_BLOCK 1
+#define ENABLE_REMOVE_BLOCK 1
 #define ENABLE_COMPACT_OUTPUT 1
 
 #define MAX_BLOCK_COUNT 3

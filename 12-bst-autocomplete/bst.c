@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "bst.h"
@@ -77,7 +78,7 @@ bool bstContains(const BstTree *tree, const char *key)
         return false;
     }
 
-    BstNode *curr = tree->root;
+    const BstNode *curr = tree->root;
 
     while (curr != NULL)
     {
@@ -112,11 +113,13 @@ int bstRemove(BstTree *tree, const char *key)
             {
                 *curr = target->right;
                 free(target->key);
+                free(target);
             }
             else if (target->right == NULL)
             {
                 *curr = target->left;
                 free(target->key);
+                free(target);
             }
             else
             {
@@ -134,7 +137,6 @@ int bstRemove(BstTree *tree, const char *key)
                 free(succNode);
             }
 
-            free(target);
             tree->count--;
             return 0;
         }
@@ -144,22 +146,101 @@ int bstRemove(BstTree *tree, const char *key)
     return 1;
 }
 
+static void bstSuggestNode(const BstNode *node,
+                           const char *prefix,
+                           size_t prefixLen,
+                           const char **outKeys,
+                           size_t maxOut,
+                           size_t *written)
+{
+    if (node == NULL || *written >= maxOut)
+    {
+        return;
+    }
+
+    int cmp = strncmp(node->key, prefix, prefixLen);
+
+    if (cmp < 0)
+    {
+        bstSuggestNode(node->right, prefix, prefixLen, outKeys, maxOut, written);
+    }
+    else if (cmp > 0)
+    {
+        bstSuggestNode(node->left, prefix, prefixLen, outKeys, maxOut, written);
+    }
+    else
+    {
+        bstSuggestNode(node->left, prefix, prefixLen, outKeys, maxOut, written);
+
+        if (*written < maxOut)
+        {
+            outKeys[*written] = node->key;
+            (*written)++;
+        }
+
+        bstSuggestNode(node->right, prefix, prefixLen, outKeys, maxOut, written);
+    }
+}
+
 size_t bstSuggestPrefix(const BstTree *tree, const char *prefix, const char **outKeys, size_t maxOut)
 {
-    (void)tree;
-    (void)prefix;
-    (void)outKeys;
-    (void)maxOut;
+    if (tree == NULL ||
+        tree->root == NULL ||
+        prefix == NULL ||
+        outKeys == NULL ||
+        maxOut == 0)
+    {
+        return 0;
+    }
 
-    return 0;
+    size_t written = 0;
+    bstSuggestNode(tree->root, prefix, strlen(prefix), outKeys, maxOut, &written);
+    return written;
+}
+
+static void bstPrintNode(const BstNode *node)
+{
+    if (node == NULL)
+    {
+        return;
+    }
+
+    bstPrintNode(node->left);
+    printf("%s\n", node->key);
+    bstPrintNode(node->right);
 }
 
 void bstPrintInOrder(const BstTree *tree)
 {
-    (void)tree;
+    if (tree == NULL)
+    {
+        return;
+    }
+
+    bstPrintNode(tree->root);
+}
+
+static void destroyNode(BstNode *node)
+{
+    if (node == NULL)
+    {
+        return;
+    }
+
+    destroyNode(node->left);
+    destroyNode(node->right);
+    free(node->key);
+    free(node);
 }
 
 void bstDestroy(BstTree *tree)
 {
-    (void)tree;
+    if (tree == NULL)
+    {
+        return;
+    }
+
+    destroyNode(tree->root);
+    tree->root = NULL;
+    tree->count = 0;
 }
